@@ -716,3 +716,4 @@ _Nothing merged during this sprint_
 ## 2026-11-23 - 2026-12-04
 
 - Bump compression and serve in /dds_web/static ([#1898]https://github.com/ScilifelabDataCentre/dds_web/pull/1898)
+- Reduce memory use of dds ls --usage by summing in the database ([#1899](https://github.com/ScilifelabDataCentre/dds_web/pull/1899))
