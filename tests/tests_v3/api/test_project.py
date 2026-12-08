@@ -2233,7 +2233,7 @@ def test_project_usage(module_client):
     assert project_0
 
     # Call project_usage() for the project and check if cost is calculated correctly
-    proj_bhours, proj_cost = UserProjects.project_usage(project=project_0)
+    proj_bhours, proj_cost = UserProjects.project_usage(project_ids=[project_0.id])[project_0.id]
     assert (proj_bhours / 1e9) * cost_gbhour == proj_cost
 
 

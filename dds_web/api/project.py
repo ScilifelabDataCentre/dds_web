@@ -728,6 +728,11 @@ class UserProjects(flask_restful.Resource):
         # Apply the filters
         user_projects = models.Project.query.filter(sqlalchemy.and_(*all_filters)).all()
 
+        # Get the size and usage of all projects at once
+        project_ids = [p.id for p in user_projects]
+        proj_sizes = self.project_sizes(project_ids=project_ids)
+        proj_usage = self.project_usage(project_ids=project_ids) if usage else {}
+
         researcher = False
         if current_user.role not in ["Super Admin", "Unit Admin", "Unit Personnel"]:
             researcher = True
@@ -748,12 +753,12 @@ class UserProjects(flask_restful.Resource):
             }
 
             # Get proj size and update total size
-            proj_size = p.size
+            proj_size = proj_sizes.get(p.id, 0)
             total_size += proj_size
             project_info["Size"] = proj_size
 
             if usage:
-                proj_bhours, proj_cost = self.project_usage(project=p)
+                proj_bhours, proj_cost = proj_usage.get(p.id, (0.0, 0.0))
                 total_bhours_db += proj_bhours
                 total_cost_db += proj_cost
                 # return ByteHours
@@ -796,26 +801,55 @@ class UserProjects(flask_restful.Resource):
         return return_info
 
     @staticmethod
-    def project_usage(project):
+    def project_sizes(project_ids):
+        """Get the total size of the current files in each project."""
+        sizes = (
+            models.File.query.with_entities(
+                models.File.project_id, sqlalchemy.func.sum(models.File.size_stored)
+            )
+            .filter(models.File.project_id.in_(project_ids))
+            .group_by(models.File.project_id)
+            .all()
+        )
+
+        # The sums come back as Decimal, which the json response can't hold
+        return {project_id: int(size) for project_id, size in sizes}
+
+    @staticmethod
+    def project_usage(project_ids):
+        """Get the byte hours and cost of all file versions in each project."""
         # Calculate approximate cost per gbhour: kr per gb per month / (days * hours)
         cost_gbhour = 0.09 / (30 * 24)
-        bhours = 0.0
-        cost = 0.0
 
-        for v in project.file_versions:
-            # Calculate hours of the current file
-            time_deleted = v.time_deleted if v.time_deleted else dds_web.utils.current_time()
-            time_uploaded = v.time_uploaded
+        # Versions that are not deleted count until now, in naive UTC like the stored times
+        time_deleted = sqlalchemy.func.coalesce(
+            models.Version.time_deleted, dds_web.utils.current_time()
+        )
+        microseconds_stored = sqlalchemy.func.timestampdiff(
+            sqlalchemy.text("MICROSECOND"), models.Version.time_uploaded, time_deleted
+        )
 
-            # Calculate and accumulate BHours for all versions in project
-            bhours += dds_web.utils.calculate_bytehours(
-                minuend=time_deleted, subtrahend=time_uploaded, size_bytes=v.size_stored
+        # Bytes times microseconds does not fit in BIGINT, so multiply as DECIMAL
+        byte_microseconds = (
+            models.Version.query.with_entities(
+                models.Version.project_id,
+                sqlalchemy.func.sum(
+                    sqlalchemy.cast(models.Version.size_stored, sqlalchemy.Numeric(38))
+                    * microseconds_stored
+                ),
             )
+            .filter(models.Version.project_id.in_(project_ids))
+            .group_by(models.Version.project_id)
+            .all()
+        )
 
-        # Save file cost to project info and increase total unit cost
-        cost = (bhours / 1e9) * cost_gbhour
+        usage = {}
+        for project_id, total in byte_microseconds:
+            # Convert to ByteHours, as a float for the json response
+            bhours = float(total) / (60 * 60 * 1e6)
+            usage[project_id] = (bhours, (bhours / 1e9) * cost_gbhour)
 
-        return bhours, cost
+        return usage
 
 
 class RemoveContents(flask_restful.Resource):
