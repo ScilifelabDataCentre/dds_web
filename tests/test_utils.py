@@ -137,6 +137,69 @@ def test_verify_project_access_ok(client: flask.testing.FlaskClient) -> None:
     utils.verify_project_access(project=project)
 
 
+def test_verify_project_access_no_unit(client: flask.testing.FlaskClient) -> None:
+    """A project without a unit is not accessible to unit users."""
+    # Unit user
+    user = models.UnitUser.query.filter_by(unit_id=1).first()
+    assert user
+
+    # Get project and remove its unit
+    project = models.Project.query.filter_by(unit_id=1).first()
+    assert project
+    project.unit_id = None
+    db.session.commit()
+
+    # Set auth.current_user
+    flask.g.flask_httpauth_user = user
+
+    # Verify project access -- not ok
+    with pytest.raises(AccessDeniedError) as err:
+        utils.verify_project_access(project=project)
+    assert "Project access denied" in str(err.value)
+
+
+def test_verify_project_access_researcher_ok(client: flask.testing.FlaskClient) -> None:
+    """A researcher added to a project has access to it."""
+    project_user = models.ProjectUsers.query.first()
+    assert project_user
+
+    flask.g.flask_httpauth_user = project_user.researchuser
+
+    # Verify project access -- ok
+    utils.verify_project_access(project=project_user.project)
+
+
+def test_verify_project_access_researcher_denied(client: flask.testing.FlaskClient) -> None:
+    """A researcher not added to a project is denied access."""
+    user = models.ResearchUser.query.filter_by(username="researchuser").first()
+    assert user
+
+    user_project_ids = [assoc.project_id for assoc in user.project_associations]
+    project = models.Project.query.filter(models.Project.id.notin_(user_project_ids)).first()
+    assert project
+
+    flask.g.flask_httpauth_user = user
+
+    # Verify project access -- not ok
+    with pytest.raises(AccessDeniedError) as err:
+        utils.verify_project_access(project=project)
+    assert "Project access denied" in str(err.value)
+
+
+def test_verify_project_access_superadmin_ok(client: flask.testing.FlaskClient) -> None:
+    """A Super Admin has access to all projects."""
+    user = models.SuperAdmin.query.first()
+    assert user
+
+    project = models.Project.query.first()
+    assert project
+
+    flask.g.flask_httpauth_user = user
+
+    # Verify project access -- ok
+    utils.verify_project_access(project=project)
+
+
 def test_verify_project_user_key_denied(client: flask.testing.FlaskClient) -> None:
     """A user must have an entry in projectUserKeys to access a project."""
     # User
