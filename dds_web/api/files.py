@@ -104,8 +104,8 @@ class NewFile(flask_restful.Resource):
             extra_message = ""
             if isinstance(err, sqlalchemy.exc.IntegrityError):
                 integ_error = str(err.orig)
-                if 'Duplicate' in integ_error and 'ix_files_project_id_name' in integ_error:
-                    extra_message = ' - this file already uploaded to this project'
+                if "Duplicate" in integ_error and "ix_files_project_id_name" in integ_error:
+                    extra_message = " - this file already uploaded to this project"
             raise DatabaseError(
                 message=str(err),
                 alt_message="Failed to add new file to database"
