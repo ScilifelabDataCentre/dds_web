@@ -98,13 +98,14 @@ class NewFile(flask_restful.Resource):
         except (
             sqlalchemy.exc.SQLAlchemyError,
             sqlalchemy.exc.OperationalError,
-            sqlalchemy.exc.IntegrityError,
         ) as err:
             flask.current_app.logger.debug(err)
             db.session.rollback()
             extra_message = ""
             if isinstance(err, sqlalchemy.exc.IntegrityError):
-                extra_message = " - this file already uploaded to this project"
+                integ_error = str(err.orig)
+                if 'Duplicate' in integ_error and 'ix_files_project_id_name' in integ_error:
+                    extra_message = ' - this file already uploaded to this project'
             raise DatabaseError(
                 message=str(err),
                 alt_message="Failed to add new file to database"
