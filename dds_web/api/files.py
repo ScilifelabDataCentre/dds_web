@@ -95,16 +95,24 @@ class NewFile(flask_restful.Resource):
 
         try:
             db.session.commit()
-        except (sqlalchemy.exc.SQLAlchemyError, sqlalchemy.exc.OperationalError) as err:
+        except (
+            sqlalchemy.exc.SQLAlchemyError,
+            sqlalchemy.exc.OperationalError,
+        ) as err:
             flask.current_app.logger.debug(err)
             db.session.rollback()
+            extra_message = ""
+            if isinstance(err, sqlalchemy.exc.IntegrityError):
+                integ_error = str(err.orig)
+                if "Duplicate" in integ_error and "ix_files_project_id_name" in integ_error:
+                    extra_message = " - this file already uploaded to this project"
             raise DatabaseError(
                 message=str(err),
                 alt_message="Failed to add new file to database"
                 + (
                     ": Database malfunction."
                     if isinstance(err, sqlalchemy.exc.OperationalError)
-                    else "."
+                    else f"{extra_message}."
                 ),
             ) from err
 
