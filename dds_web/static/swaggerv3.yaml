@@ -14,8 +14,12 @@ info:
     the <b>url</b> <a href="/api/documentation/v1"> api/documentation/v1</a> <br>
     <br>
     <b>DDS instances</b>: <br>
-    Production: <a href="https://delivery.scilifelab.se/api/documentation/v3">https://delivery.scilifelab.se/api/v3</a> <br>
-    Testing: <a href="https://testing.delivery.scilifelab.se/api/documentation/v3">https://testing.delivery.scilifelab.se/api/v3</a> <br>
+    Production:
+    <a href="https://delivery.scilifelab.se/api/documentation/v3">
+    https://delivery.scilifelab.se/api/v3</a> <br>
+    Testing:
+    <a href="https://testing.delivery.scilifelab.se/api/documentation/v3">
+    https://testing.delivery.scilifelab.se/api/v3</a> <br>
     <br>
     <b>For interaction with the API resources</b>: <br>
     1. Click on the "Authorize" button to enter your user and password.
