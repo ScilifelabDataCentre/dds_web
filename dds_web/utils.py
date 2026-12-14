@@ -81,7 +81,7 @@ def verify_project_access(project) -> None:
     current_user = auth.current_user()
     if current_user.role in ["Unit Admin", "Unit Personnel"]:
         # Unit users have access to all projects in their unit
-        has_access = project.unit_id == current_user.unit_id
+        has_access = project.unit_id is not None and project.unit_id == current_user.unit_id
     elif current_user.role == "Researcher":
         # Researchers have access to the projects they have been added to
         project_user = models.ProjectUsers.query.filter_by(
