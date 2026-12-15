@@ -80,6 +80,8 @@ class Config(object):
     ARGON_PARALLELISM_KD = 8
     ARGON_HASH_LENGTH_KD = 32
     ARGON_TYPE_KD = argon2.Type.ID
+    # Max key derivations at a time per pod, each using ARGON_MEMORY_COST_KD; 0 means no limit
+    ARGON_MAX_CONCURRENT_KD = int(os.environ.get("ARGON_MAX_CONCURRENT_KD", 2))
     # Passwords - Check if specific settings, otherwise set as above
     ARGON_TIME_COST_PW = os.environ.get("ARGON_TIME_COST_PW", ARGON_TIME_COST_KD)
     ARGON_MEMORY_COST_PW = os.environ.get("ARGON_MEMORY_COST_PW", ARGON_MEMORY_COST_KD)

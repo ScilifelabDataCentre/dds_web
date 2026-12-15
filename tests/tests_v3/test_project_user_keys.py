@@ -3,7 +3,16 @@ import uuid
 import argon2
 import itertools
 import typing
+import fcntl
+import hashlib
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import unittest.mock
 
+import flask
 import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.padding import MGF1, OAEP
@@ -162,6 +171,172 @@ def test_derive_key_changed_settings(client):
             derived_key_6,
         ]
     )
+
+
+def test_derive_key_limits_concurrent_derivations(client, tmp_path, monkeypatch):
+    """Test that no more than ARGON_MAX_CONCURRENT_KD keys are derived at the same time."""
+    from dds_web.security.project_user_keys import __derive_key
+
+    # Use separate slot files and allow two derivations at a time
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    monkeypatch.setitem(flask.current_app.config, "ARGON_MAX_CONCURRENT_KD", 2)
+    app = flask.current_app._get_current_object()
+    user = models.User.query.first()
+
+    # Slow derivation that counts how many run at the same time
+    lock = threading.Lock()
+    running = []
+    counts = []
+
+    def slow_hash_secret_raw(secret, **kwargs):
+        with lock:
+            running.append(secret)
+            counts.append(len(running))
+        time.sleep(0.2)
+        with lock:
+            running.remove(secret)
+        return hashlib.sha256(secret).digest()
+
+    derived_keys = {}
+
+    def derive(password):
+        with app.app_context():
+            derived_keys[password] = __derive_key(user, password)
+
+    passwords = [f"password{number}" for number in range(6)]
+    with unittest.mock.patch("argon2.low_level.hash_secret_raw", side_effect=slow_hash_secret_raw):
+        threads = [threading.Thread(target=derive, args=(password,)) for password in passwords]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+
+    assert max(counts) == 2
+    assert derived_keys == {
+        password: hashlib.sha256(password.encode()).digest() for password in passwords
+    }
+
+
+def test_derive_key_frees_slot_on_error(client, tmp_path, monkeypatch):
+    """Test that a failed key derivation releases its slot."""
+    from dds_web.security.project_user_keys import __derive_key
+
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    monkeypatch.setitem(flask.current_app.config, "ARGON_MAX_CONCURRENT_KD", 1)
+    user = models.User.query.first()
+
+    with unittest.mock.patch(
+        "argon2.low_level.hash_secret_raw", side_effect=argon2.exceptions.HashingError
+    ):
+        with pytest.raises(argon2.exceptions.HashingError):
+            __derive_key(user, "password")
+
+    # The only slot is free again
+    with open(tmp_path / "dds_kd_slot_0") as slot:
+        fcntl.flock(slot, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+
+def test_derive_key_no_limit(client, tmp_path, monkeypatch):
+    """Test that ARGON_MAX_CONCURRENT_KD 0 lets all key derivations run at the same time."""
+    from dds_web.security.project_user_keys import __derive_key
+
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    monkeypatch.setitem(flask.current_app.config, "ARGON_MAX_CONCURRENT_KD", 0)
+    app = flask.current_app._get_current_object()
+    user = models.User.query.first()
+
+    # Each derivation waits for all the others, so they only finish if they run at the same time
+    barrier = threading.Barrier(4, timeout=10)
+    derived_keys = []
+
+    def barrier_hash_secret_raw(**kwargs):
+        barrier.wait()
+        return bytes(32)
+
+    def derive():
+        with app.app_context():
+            derived_keys.append(__derive_key(user, "password"))
+
+    with unittest.mock.patch(
+        "argon2.low_level.hash_secret_raw", side_effect=barrier_hash_secret_raw
+    ):
+        threads = [threading.Thread(target=derive) for _ in range(4)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+
+    assert len(derived_keys) == 4
+    assert not list(tmp_path.iterdir())
+
+
+def test_derive_key_repeated_waits_its_turn(client, tmp_path, monkeypatch):
+    """Test that a request deriving keys in a loop doesn't skip ahead of one already waiting."""
+    from dds_web.security.project_user_keys import __derive_key
+
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    monkeypatch.setitem(flask.current_app.config, "ARGON_MAX_CONCURRENT_KD", 1)
+    app = flask.current_app._get_current_object()
+    user = models.User.query.first()
+
+    # Slow derivation that records the order
+    order = []
+
+    def slow_hash_secret_raw(secret, **kwargs):
+        order.append(secret.decode())
+        time.sleep(0.3)
+        return bytes(32)
+
+    def derive(*passwords):
+        with app.app_context():
+            for password in passwords:
+                __derive_key(user, password)
+
+    with unittest.mock.patch("argon2.low_level.hash_secret_raw", side_effect=slow_hash_secret_raw):
+        # The first request derives twice in a row, the second starts waiting during the first
+        looping = threading.Thread(target=derive, args=("first", "again"))
+        looping.start()
+        time.sleep(0.1)
+        waiting = threading.Thread(target=derive, args=("waiting",))
+        waiting.start()
+        looping.join()
+        waiting.join()
+
+    assert order == ["first", "waiting", "again"]
+
+
+def test_derive_key_waits_for_slot_in_other_process(client, tmp_path, monkeypatch):
+    """Test that the key derivation slots are shared with other processes."""
+    from dds_web.security.project_user_keys import __derive_key
+
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    monkeypatch.setitem(flask.current_app.config, "ARGON_MAX_CONCURRENT_KD", 1)
+    user = models.User.query.first()
+
+    # A separate Python process holds the only slot until its input is closed
+    hold_slot = (
+        "import fcntl, sys\n"
+        "slot = open(sys.argv[1], 'a')\n"
+        "fcntl.flock(slot, fcntl.LOCK_EX)\n"
+        "print('locked', flush=True)\n"
+        "sys.stdin.read()\n"
+    )
+    with subprocess.Popen(
+        [sys.executable, "-c", hold_slot, str(tmp_path / "dds_kd_slot_0")],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        text=True,
+    ) as other_process:
+        assert other_process.stdout.readline() == "locked\n"
+
+        # This derivation has to wait until the other process is done
+        start = time.monotonic()
+        threading.Timer(0.5, other_process.stdin.close).start()
+        with unittest.mock.patch("argon2.low_level.hash_secret_raw", return_value=bytes(32)):
+            __derive_key(user, "password")
+        assert time.monotonic() - start >= 0.5
+
+    assert other_process.returncode == 0
 
 
 def test_user_key_setup_error_with_salt(client):
