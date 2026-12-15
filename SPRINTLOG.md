@@ -718,3 +718,4 @@ _Nothing merged during this sprint_
 - HMS-2123: Use relative server URL in Swagger UI and list prod/testing instances in the description ([#1896]https://github.com/ScilifelabDataCentre/dds_web/pull/1896)
 - Bump compression and serve in /dds_web/static ([#1898]https://github.com/ScilifelabDataCentre/dds_web/pull/1898)
 - Added db-level UniqueConstraint on Files table to prevent duplicate (file, project_id) pairs ([#1890]https://github.com/ScilifelabDataCentre/dds_web/pull/1890)
+- Speed up the project access check for units ([#1897](https://github.com/ScilifelabDataCentre/dds_web/pull/1897))
