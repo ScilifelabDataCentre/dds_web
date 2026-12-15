@@ -719,3 +719,7 @@ _Nothing merged during this sprint_
 - Bump compression and serve in /dds_web/static ([#1898]https://github.com/ScilifelabDataCentre/dds_web/pull/1898)
 - Added db-level UniqueConstraint on Files table to prevent duplicate (file, project_id) pairs ([#1890]https://github.com/ScilifelabDataCentre/dds_web/pull/1890)
 - Speed up the project access check for units ([#1897](https://github.com/ScilifelabDataCentre/dds_web/pull/1897))
+
+## 2026-12-07 - 2026-12-18
+
+- Limit concurrent Argon2 key derivations per pod ([#1900](https://github.com/ScilifelabDataCentre/dds_web/pull/1900))
