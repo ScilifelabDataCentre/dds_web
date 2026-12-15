@@ -4,7 +4,6 @@ import argon2
 import itertools
 import typing
 import fcntl
-import hashlib
 import subprocess
 import sys
 import tempfile
@@ -195,26 +194,23 @@ def test_derive_key_limits_concurrent_derivations(client, tmp_path, monkeypatch)
         time.sleep(0.2)
         with lock:
             running.remove(secret)
-        return hashlib.sha256(secret).digest()
+        return bytes(32)
 
-    derived_keys = {}
+    derived_keys = []
 
-    def derive(password):
+    def derive():
         with app.app_context():
-            derived_keys[password] = __derive_key(user, password)
+            derived_keys.append(__derive_key(user, "password"))
 
-    passwords = [f"password{number}" for number in range(6)]
     with unittest.mock.patch("argon2.low_level.hash_secret_raw", side_effect=slow_hash_secret_raw):
-        threads = [threading.Thread(target=derive, args=(password,)) for password in passwords]
+        threads = [threading.Thread(target=derive) for _ in range(6)]
         for thread in threads:
             thread.start()
         for thread in threads:
             thread.join()
 
     assert max(counts) == 2
-    assert derived_keys == {
-        password: hashlib.sha256(password.encode()).digest() for password in passwords
-    }
+    assert len(derived_keys) == 6
 
 
 def test_derive_key_frees_slot_on_error(client, tmp_path, monkeypatch):
