@@ -3,6 +3,7 @@ import http
 import flask
 import pytest
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from dds_web import db
 from dds_web.database import models
 from dds_web.security.project_user_keys import generate_invite_key_pair
 from dds_web.security.tokens import encrypted_jwt_token
@@ -285,6 +286,114 @@ def test_successful_registration_should_transfer_keys(registry_form_data, client
     assert user.public_key == invite_public_key
     # Encryption should have changed the stored value
     assert user.private_key != invite_encrypted_private_key
+
+
+def test_register_after_opening_link_for_other_invite(client):
+    other_invite = models.Invite(email="other_invite_email@mailtrap.io", role="Researcher")
+    db.session.add(other_invite)
+    db.session.commit()
+
+    # Open the other invite link first in the same session
+    response = client.get(
+        tests.DDSEndpoint.USER_CONFIRM + get_email_token(other_invite),
+        content_type="application/json",
+        headers=tests.DEFAULT_HEADER,
+    )
+    assert response.status_code == http.HTTPStatus.OK
+    assert b"Create account" in response.data
+
+    invite = models.Invite.query.filter_by(
+        email="existing_invite_email@mailtrap.io", role="Researcher"
+    ).one_or_none()
+    assert invite
+
+    response = client.get(
+        tests.DDSEndpoint.USER_CONFIRM + get_email_token(invite),
+        content_type="application/json",
+        headers=tests.DEFAULT_HEADER,
+    )
+    assert response.status_code == http.HTTPStatus.OK
+    assert b"Create account" in response.data
+
+    form_data = {
+        "csrf_token": flask.g.csrf_token,
+        "email": invite.email,
+        "name": "Test User",
+        "username": "user_not_existing",
+        "password": "Password123",
+        "confirm": "Password123",
+        "policy_checkbox": "x",
+        "submit": "submit",
+    }
+
+    response = client.post(
+        tests.DDSEndpoint.USER_NEW,
+        json=form_data,
+        follow_redirects=True,
+        headers=tests.DEFAULT_HEADER,
+    )
+    assert response.status_code == http.HTTPStatus.OK
+
+    invite = models.Invite.query.filter_by(
+        email="existing_invite_email@mailtrap.io", role="Researcher"
+    ).one_or_none()
+    assert invite is None
+
+    user = models.User.query.filter_by(username=form_data["username"]).one_or_none()
+    assert user is not None
+    assert user.primary_email == "existing_invite_email@mailtrap.io"
+
+
+def test_register_after_opening_older_link_for_same_invite(client):
+    invite = models.Invite.query.filter_by(
+        email="existing_invite_email@mailtrap.io", role="Researcher"
+    ).one_or_none()
+    assert invite
+
+    # Open a link from an earlier invite to the same email first in the same session
+    response = client.get(
+        tests.DDSEndpoint.USER_CONFIRM + get_email_token(invite),
+        content_type="application/json",
+        headers=tests.DEFAULT_HEADER,
+    )
+    assert response.status_code == http.HTTPStatus.OK
+    assert b"Create account" in response.data
+
+    # New invite keys, so the earlier link no longer matches the invite
+    response = client.get(
+        tests.DDSEndpoint.USER_CONFIRM + get_email_token(invite),
+        content_type="application/json",
+        headers=tests.DEFAULT_HEADER,
+    )
+    assert response.status_code == http.HTTPStatus.OK
+    assert b"Create account" in response.data
+
+    form_data = {
+        "csrf_token": flask.g.csrf_token,
+        "email": invite.email,
+        "name": "Test User",
+        "username": "user_not_existing",
+        "password": "Password123",
+        "confirm": "Password123",
+        "policy_checkbox": "x",
+        "submit": "submit",
+    }
+
+    response = client.post(
+        tests.DDSEndpoint.USER_NEW,
+        json=form_data,
+        follow_redirects=True,
+        headers=tests.DEFAULT_HEADER,
+    )
+    assert response.status_code == http.HTTPStatus.OK
+
+    invite = models.Invite.query.filter_by(
+        email="existing_invite_email@mailtrap.io", role="Researcher"
+    ).one_or_none()
+    assert invite is None
+
+    user = models.User.query.filter_by(username=form_data["username"]).one_or_none()
+    assert user is not None
 
 
 def test_invite_key_verification_fails_with_no_setup(client):
