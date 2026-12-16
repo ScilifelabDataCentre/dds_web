@@ -720,3 +720,7 @@ _Nothing merged during this sprint_
 - Added db-level UniqueConstraint on Files table to prevent duplicate (file, project_id) pairs ([#1890]https://github.com/ScilifelabDataCentre/dds_web/pull/1890)
 - Speed up the project access check for units ([#1897](https://github.com/ScilifelabDataCentre/dds_web/pull/1897))
 - Reduce memory use of dds ls --usage by summing in the database ([#1899](https://github.com/ScilifelabDataCentre/dds_web/pull/1899))
+
+## 2026-12-07 - 2026-12-18
+
+- Fix registration error after opening another invite link ([#1903](https://github.com/ScilifelabDataCentre/dds_web/pull/1903))
