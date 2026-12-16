@@ -82,10 +82,8 @@ def confirm_invite(token):
             return flask.redirect(flask.url_for("pages.home"))
 
     # Save encrypted token to be reused at registration
-    # token is in the session already if the user refreshes the page
-    if "invite_token" not in flask.session:
-        # New visit or session has expired
-        flask.session["invite_token"] = token
+    # Replaces the token from any invite link opened earlier in the same session
+    flask.session["invite_token"] = token
 
     form = forms.RegistrationForm()
 
