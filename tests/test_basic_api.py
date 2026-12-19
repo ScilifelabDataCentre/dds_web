@@ -1,6 +1,7 @@
 # IMPORTS ################################################################################ IMPORTS #
 
 # Standard library
+import base64
 import http
 import datetime
 import time
@@ -16,7 +17,11 @@ import pytest
 import tests
 import dds_web
 from dds_web import db
-from dds_web.security.auth import decrypt_and_verify_token_signature
+import dds_web.security.project_user_keys
+from dds_web.security.auth import (
+    decrypt_and_verify_token_signature,
+    extract_encrypted_token_sensitive_content,
+)
 from dds_web.security.tokens import encrypted_jwt_token
 from tests.test_login_web import successful_web_login
 
@@ -104,6 +109,40 @@ def test_auth_correct_credentials(client):
             headers=tests.DEFAULT_HEADER,
         )
         assert mock_mail_send.call_count == 0
+
+
+@pytest.mark.parametrize("encoding", ["latin-1", "utf-8"])
+def test_auth_correct_credentials_non_ascii_password(client, encoding):
+    """Users with non-ASCII passwords can get a token, whichever way the client encodes them.
+
+    requests (used by the CLI) encodes Basic Auth credentials as Latin-1. Werkzeug's
+    flask.request.authorization only accepts UTF-8 and is None for those, which used
+    to cause a 500 after the password had been verified.
+    """
+    username = "nonasciiuser"
+    password = "Lösenordet123!Åä"
+
+    user = dds_web.database.models.ResearchUser(
+        username=username, password=password, name="Non ASCII User"
+    )
+    user.emails.append(dds_web.database.models.Email(email="nonascii@example.com", primary=True))
+    db.session.add(user)
+    db.session.commit()
+
+    credentials = base64.b64encode(f"{username}:{password}".encode(encoding)).decode("ascii")
+    with unittest.mock.patch.object(flask_mail.Mail, "send") as mock_mail_send:
+        response = client.get(
+            tests.DDSEndpoint.ENCRYPTED_TOKEN,
+            headers={"Authorization": f"Basic {credentials}", **tests.DEFAULT_HEADER},
+        )
+        assert mock_mail_send.call_count == 1
+    assert response.status_code == http.HTTPStatus.OK
+
+    # The password in the token must be the one that was verified, so that it
+    # can unlock the user's private key later on.
+    token = response.json["token"]
+    assert extract_encrypted_token_sensitive_content(token, username) == password
+    assert dds_web.security.project_user_keys.__decrypt_user_private_key_via_token(user, token)
 
 
 def test_encrypted_token_returns_503_when_mail_dns_fails(client):
