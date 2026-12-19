@@ -140,8 +140,13 @@ def test_auth_correct_credentials_non_ascii_password(client, encoding):
 
     # The password in the token must be the one that was verified, so that it
     # can unlock the user's private key later on.
+    # Encrypted token (JWE) that the CLI stores and sends with every request.
     token = response.json["token"]
+    # Decrypt the token and check that its sensitive content ("sen_con") is
+    # exactly the password, non-ASCII characters included.
     assert extract_encrypted_token_sensitive_content(token, username) == password
+    # Derive the user key from that password (Argon2 with the user's kd_salt) and
+    # decrypt the user's private key with it (AES-GCM). Returns None on a wrong key.
     assert dds_web.security.project_user_keys.__decrypt_user_private_key_via_token(user, token)
 
 
