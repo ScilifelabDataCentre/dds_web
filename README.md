@@ -83,7 +83,7 @@ docker compose up
 
 This builds and starts all containers needed for development:
 
-- `backend`: the web app and API, at `localhost:5000`
+- `backend`: the web app and API, at `localhost:5000`. Use `localhost` rather than `127.0.0.1`: links in emails point to `localhost:5000`, and the login session doesn't carry over between the two hosts
 - `db`: the MariaDB database
 - `redis`: the job queue. To also use it for API rate limiting, uncomment `RATELIMIT_STORAGE_URI` in `docker-compose.yml`
 - `weedmini`: SeaweedFS (weed mini) S3 storage, at `localhost:9000`
@@ -92,6 +92,15 @@ This builds and starts all containers needed for development:
 - `node_builder`: recompiles the CSS when SCSS files change
 
 Add `-d` to run in detached mode, and stop the containers with `docker compose down`.
+
+The backend fills the database with development data the first time it starts (`DDS_DB_TYPE`, e.g. `dev-small`). Later starts against the same database skip this, for example after a backend restart or after changing the backend's settings in `docker-compose.yml`. To start over with a fresh database:
+
+```bash
+docker compose down -v
+docker compose up
+```
+
+`-v` also removes the containers' volumes, which is where the database data lives. There is no need to remove images: the cached images are reused, so this takes seconds rather than a full rebuild.
 
 If you are updating from an older setup (for example from before the switch from MinIO to SeaweedFS), remove the old containers before starting:
 
