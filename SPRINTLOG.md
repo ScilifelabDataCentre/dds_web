@@ -684,3 +684,39 @@ _Nothing merged during this sprint_
 - Update dependency jwcrypto to v1.6.1 [SECURITY] ([#1868]https://github.com/ScilifelabDataCentre/dds_web/pull/1868)
 - Update dependency ubuntu to v24 ([#1779]https://github.com/ScilifelabDataCentre/dds_web/pull/1779)
 - Remove unused APScheduler, Flask-APScheduler, and tzlocal ([#1778]https://github.com/ScilifelabDataCentre/dds_web/pull/1778)
+- New version 2.15.1 ([#1872]https://github.com/ScilifelabDataCentre/dds_web/pull/1872)
+- Adjust Renovate config to point to DC preset ([#1870](https://github.com/ScilifelabDataCentre/dds_web/pull/1870))
+
+## 2026-10-12 - 2026-10-23
+
+- Switch MinIO dev images to pgsty/minio fork ([#1876]https://github.com/ScilifelabDataCentre/dds_web/pull/1876)
+- Fix 500 error when revisiting password reset completed page ([#1878]https://github.com/ScilifelabDataCentre/dds_web/pull/1878)
+- Update dependency urllib3 to v2.8.0 [SECURITY] ([#1875]https://github.com/ScilifelabDataCentre/dds_web/pull/1875)
+- Update dependency Werkzeug to v3.1.9 [SECURITY] ([#1877]https://github.com/ScilifelabDataCentre/dds_web/pull/1877)
+- Bump GitHub Actions used in CI workflows ([#1881]https://github.com/ScilifelabDataCentre/dds_web/pull/1881)
+- Make the test capfd wrapper return out/err like pytest’s CaptureResult ([#1882]https://github.com/ScilifelabDataCentre/dds_web/pull/1882)
+
+## 2026-10-26 - 2026-11-06
+
+- Update dependency Pillow to v13 [SECURITY] ([#1884]https://github.com/ScilifelabDataCentre/dds_web/pull/1884)
+- Update dependency certifi to v2026 [SECURITY] ([#1883]https://github.com/ScilifelabDataCentre/dds_web/pull/1883)
+- Bump shell-quote from 1.10.0 to 1.12.0 in /dds_web/static ([#1879]https://github.com/ScilifelabDataCentre/dds_web/pull/1879)
+- Bump source-map-js from 1.2.1 to 1.2.2 in /dds_web/static ([#1885]https://github.com/ScilifelabDataCentre/dds_web/pull/1885)
+- Update dependency Mako to v1.4.2 [SECURITY] ([#1880]https://github.com/ScilifelabDataCentre/dds_web/pull/1880)
+- Update dependency Authlib to v1.9.1 [SECURITY] ([#1886]https://github.com/ScilifelabDataCentre/dds_web/pull/1886)
+- Bump dnspython from 2.6.1 to 2.9.0 ([#1888]https://github.com/ScilifelabDataCentre/dds_web/pull/1888)
+- Replace MinIO with SeaweedFS (weed mini) as local S3 storage and make full dev setup the docker compose default ([#1889]https://github.com/ScilifelabDataCentre/dds_web/pull/1889)
+
+## 2026-11-09 - 2026-11-20
+
+- Bump dnspython from 2.9.0 to 2.9.2 ([#1893]https://github.com/ScilifelabDataCentre/dds_web/pull/1893)
+- Fix missing host in email links in local dev after Werkzeug 3.1.7+ bump ([#1894]https://github.com/ScilifelabDataCentre/dds_web/pull/1894)
+- HMS-2698: Skip init-db when development db is already filled ([#1895]https://github.com/ScilifelabDataCentre/dds_web/pull/1895)
+
+## 2026-11-23 - 2026-12-04
+
+- HMS-2123: Use relative server URL in Swagger UI and list prod/testing instances in the description ([#1896]https://github.com/ScilifelabDataCentre/dds_web/pull/1896)
+- Bump compression and serve in /dds_web/static ([#1898]https://github.com/ScilifelabDataCentre/dds_web/pull/1898)
+- Added db-level UniqueConstraint on Files table to prevent duplicate (file, project_id) pairs ([#1890]https://github.com/ScilifelabDataCentre/dds_web/pull/1890)
+- Speed up the project access check for units ([#1897](https://github.com/ScilifelabDataCentre/dds_web/pull/1897))
+- Reduce memory use of dds ls --usage by summing in the database ([#1899](https://github.com/ScilifelabDataCentre/dds_web/pull/1899))

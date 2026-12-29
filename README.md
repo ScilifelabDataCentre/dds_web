@@ -58,7 +58,7 @@
 ## Table of Contents
 
 - [Development Setup](#development-setup)
-  - [Profiles](#profiles)
+  - [Running locally](#running-locally)
   - [Debugging inside docker](#python-debugger-inside-docker)
   - [Config settings](#config-settings)
   - [Database changes](#database-changes)
@@ -70,55 +70,63 @@ When developing this software, we recommend that you run the web server locally 
 You can download Docker here: <https://docs.docker.com/get-docker/>
 
 Then, fork this repository and clone to your local system.
-In the root folder of the repo, run the server with one of the following profiles (_plain_, _dev_, _full-dev_, _cli_) depending on your needs.
 
-### Profiles
+### Running locally
 
-#### Application & Database: Plain
+The development environment requires that [dds_cli](https://github.com/ScilifelabDataCentre/dds_cli) is checked out next to this repo, in `../dds_cli` (otherwise adapt the volume path in `docker-compose.yml`). Without it, the `cli` container fails to start.
 
-```bash
-docker-compose up
-```
-
-This command will orchestrate the building and running of two containers: one for the SQL database (`mariadb`) and one for the application.
-
-#### Mailcatcher: `dev`
+In the root folder of the repo, start the development environment:
 
 ```bash
-docker-compose --profile dev up
+docker compose up
 ```
 
-This will give you the above two containers, but also `mailcatcher` that will allow you to read
-any sent emails by going to `localhost:1080` in a web browser.
+This builds and starts all containers needed for development:
 
-#### Minio S3 Storage & Limiter: `full-dev`
+- `backend`: the web app and API, at `localhost:5000`. Use `localhost` rather than `127.0.0.1`: links in emails point to `localhost:5000`, and the login session doesn't carry over between the two hosts
+- `db`: the MariaDB database
+- `redis`: the job queue. To also use it for API rate limiting, uncomment `RATELIMIT_STORAGE_URI` in `docker-compose.yml`
+- `weedmini`: SeaweedFS (weed mini) S3 storage, at `localhost:9000`
+- `mailcatcher`: catches emails sent by the app; read them at `localhost:1080`
+- `cli`: for running the CLI against the local setup (see [below](#cli-development-against-local-environment))
+- `node_builder`: recompiles the CSS when SCSS files change
+
+Add `-d` to run in detached mode, and stop the containers with `docker compose down`.
+
+The backend fills the database with development data the first time it starts (`DDS_DB_TYPE`, e.g. `dev-small`). Later starts against the same database skip this, for example after a backend restart or after changing the backend's settings in `docker-compose.yml`. To start over with a fresh database:
 
 ```bash
-docker-compose --profile full-dev up
+docker compose down -v
+docker compose up
 ```
 
-Will also activate minio for s3 storage (clearly not functional with cli) and redis to enable a persistent limiter for the API.
-You also need to uncomment `RATELIMIT_STORAGE_URI` in `docker-compose.yml` to enable redis.
+`-v` also removes the containers' volumes, which is where the database data lives. There is no need to remove images: the cached images are reused, so this takes seconds rather than a full rebuild.
 
-If you prefer, you can run the web servers in 'detached' mode with the `-d` flag, which does not block your terminal.
-If using this method, you can stop the web server with the command `docker-compose down`.
-
-#### CLI development against local environment: `cli`
+If you are updating from an older setup (for example from before the switch from MinIO to SeaweedFS), remove the old containers before starting:
 
 ```bash
-docker-compose --profile cli up
+docker compose down --remove-orphans
 ```
 
-Will start database, backend, minio, and mailcatcher. Will also start an extra container prepared for working with the CLI.
+Otherwise old containers that are no longer in `docker-compose.yml` can keep running and block ports, and the database keeps data that points to the old storage.
 
-Requires that dds_cli is checked out in `../dds_cli` (otherwise adapt the volume path in `docker-compose.yml`).
+#### Second S3 storage: `s3-switch`
 
-1. Start docker-compose with the `cli` profile
-2. Inject into the `dds_cli` container:
+```bash
+docker compose --profile s3-switch up
+```
 
-   ```bash
-   docker exec -it dds_cli /bin/sh
-   ```
+Also starts `weedmini2`, a second SeaweedFS S3 storage at `localhost:9002`. It is only needed for testing a switch between two S3 storages.
+
+Stop it with `docker compose --profile s3-switch down`, since a plain `docker compose down` may leave `weedmini2` running.
+
+#### CLI development against local environment
+
+The `cli` container runs your local checkout of dds_cli in `../dds_cli`. With the containers running, shell into the `dds_cli` container:
+
+```bash
+docker exec -it dds_cli /bin/sh
+```
 
 Then you can freely use the dds cli component against the local development setup in the active CLI.
 
@@ -184,7 +192,7 @@ For instructions on how to do this, see [the README in the migrations directory]
 Tests run on github actions on every pull request and push against master and dev. To run the tests locally, use this command:
 
 ```bash
-docker-compose -f docker-compose.yml -f tests/docker-compose-test.yml up --build --exit-code-from backend
+docker compose -f docker-compose.yml -f tests/docker-compose-test.yml up --build --exit-code-from backend backend
 ```
 
 This will create a test database in the mariadb container called `DeliverySystemTest` which will be populated before a test and emptied after a test has finished.
@@ -195,7 +203,7 @@ For example to only run the `test_x` inside the file `tests/test_y.py` you would
 To run interactively, use the following command:
 
 ```bash
-docker-compose -f docker-compose.yml -f tests/docker-compose-test-interactive.yml up --build --exit-code-from backend
+docker compose -f docker-compose.yml -f tests/docker-compose-test-interactive.yml up --build --exit-code-from backend backend
 ```
 
 Then in a new terminal, shell into the container and run pytest:
