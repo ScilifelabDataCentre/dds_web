@@ -13,9 +13,17 @@ info:
     These endpoints will be changed in the future, and will be documented properly in the <b>url</b> hosted in
     <a href="/api/documentation/v3"> api/documentation/v3</a> <br>
     <br>
+    <b>DDS instances</b>: <br>
+    Production:
+    <a href="https://delivery.scilifelab.se/api/documentation/v1">
+    https://delivery.scilifelab.se/api/v1</a> <br>
+    Testing:
+    <a href="https://testing.delivery.scilifelab.se/api/documentation/v1">
+    https://testing.delivery.scilifelab.se/api/v1</a> <br>
+    <br>
     <b>For interaction with the API resources</b>: <br>
-    1. Change the server in the list below depending on the instance you are using,
-      and click on the "Authorize" button to enter your user and password. <br>
+    1. Click on the "Authorize" button to enter your user and password.
+      Requests are sent to the instance hosting this page. <br>
     2. Use the endpoint <b> /user/encrypted_token </b> to generate an encrypted token for the user. <br>
     3. Add this returned token in the second section, <em> secondFactorToken  (http, Bearer) </em>
       of the same "Authorize" form used before. <br>
@@ -32,14 +40,8 @@ info:
 security:
   - secondFactorToken: []
 servers:
-  # Added by API Auto Mocking Plugin
-  - url: https://delivery.scilifelab.se/api/v1
-    description: Endpoint for the production server
-  - url: https://dds-dev.dckube3.scilifelab.se/api/v1
-    description: Endpoint for the test server
-  # Uncomment when local testing
-#  - url: http://localhost:5000/api/v1
-#    description: Local enviroment
+  - url: /api/v1
+    description: Base URL of the instance hosting this page
 tags:
   - name: authentication
     description: Authorization and authentication operations

@@ -711,3 +711,12 @@ _Nothing merged during this sprint_
 
 - Bump dnspython from 2.9.0 to 2.9.2 ([#1893]https://github.com/ScilifelabDataCentre/dds_web/pull/1893)
 - Fix missing host in email links in local dev after Werkzeug 3.1.7+ bump ([#1894]https://github.com/ScilifelabDataCentre/dds_web/pull/1894)
+- HMS-2698: Skip init-db when development db is already filled ([#1895]https://github.com/ScilifelabDataCentre/dds_web/pull/1895)
+
+## 2026-11-23 - 2026-12-04
+
+- HMS-2123: Use relative server URL in Swagger UI and list prod/testing instances in the description ([#1896]https://github.com/ScilifelabDataCentre/dds_web/pull/1896)
+- Bump compression and serve in /dds_web/static ([#1898]https://github.com/ScilifelabDataCentre/dds_web/pull/1898)
+- Added db-level UniqueConstraint on Files table to prevent duplicate (file, project_id) pairs ([#1890]https://github.com/ScilifelabDataCentre/dds_web/pull/1890)
+- Speed up the project access check for units ([#1897](https://github.com/ScilifelabDataCentre/dds_web/pull/1897))
+- Reduce memory use of dds ls --usage by summing in the database ([#1899](https://github.com/ScilifelabDataCentre/dds_web/pull/1899))
