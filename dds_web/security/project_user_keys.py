@@ -1,6 +1,10 @@
 """ Code for generating and maintaining project and user related keys """
 
+import contextlib
+import fcntl
 import os
+import tempfile
+import time
 
 import argon2
 import cryptography.exceptions
@@ -23,19 +27,59 @@ from dds_web.security.auth import (
 )
 
 
+def __lock_free_slot():
+    """Lock and return a free key derivation slot file, or None if all slots are in use."""
+    for number in range(flask.current_app.config["ARGON_MAX_CONCURRENT_KD"]):
+        # Open the file each time, so that threads in the same process also exclude each other
+        slot = open(os.path.join(tempfile.gettempdir(), f"dds_kd_slot_{number}"), "a")
+        try:
+            fcntl.flock(slot, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return slot
+        except BlockingIOError:
+            slot.close()
+    return None
+
+
+@contextlib.contextmanager
+def __key_derivation_slot():
+    """Hold one of the pod's key derivation slots, waiting until one is free."""
+    if flask.current_app.config["ARGON_MAX_CONCURRENT_KD"] <= 0:
+        # No limit
+        yield
+        return
+
+    started = time.monotonic()
+    # Take turns, so that a request deriving in a loop can't skip ahead of those waiting
+    with open(os.path.join(tempfile.gettempdir(), "dds_kd_queue"), "a") as queue:
+        fcntl.flock(queue, fcntl.LOCK_EX)
+        slot = __lock_free_slot()
+        while slot is None:
+            time.sleep(0.1)
+            slot = __lock_free_slot()
+    waited = time.monotonic() - started
+    if waited >= 0.1:
+        flask.current_app.logger.warning(f"Waited {waited:.1f} s for a key derivation slot.")
+    try:
+        yield
+    finally:
+        # Closing the file releases the lock
+        slot.close()
+
+
 def __derive_key(user, password):
     if not user.kd_salt:
         raise KeySetupError(message="User keys are not properly setup!")
 
-    derived_key = argon2.low_level.hash_secret_raw(
-        secret=password.encode(),
-        salt=user.kd_salt,
-        time_cost=flask.current_app.config["ARGON_TIME_COST_KD"],
-        memory_cost=flask.current_app.config["ARGON_MEMORY_COST_KD"],
-        parallelism=flask.current_app.config["ARGON_PARALLELISM_KD"],
-        hash_len=flask.current_app.config["ARGON_HASH_LENGTH_KD"],
-        type=flask.current_app.config["ARGON_TYPE_KD"],
-    )
+    with __key_derivation_slot():
+        derived_key = argon2.low_level.hash_secret_raw(
+            secret=password.encode(),
+            salt=user.kd_salt,
+            time_cost=flask.current_app.config["ARGON_TIME_COST_KD"],
+            memory_cost=flask.current_app.config["ARGON_MEMORY_COST_KD"],
+            parallelism=flask.current_app.config["ARGON_PARALLELISM_KD"],
+            hash_len=flask.current_app.config["ARGON_HASH_LENGTH_KD"],
+            type=flask.current_app.config["ARGON_TYPE_KD"],
+        )
 
     if len(derived_key) != 32:
         raise KeySetupError(message="Derived key is not 256 bits long!")
