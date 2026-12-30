@@ -4,7 +4,6 @@ import unittest.mock
 import datetime
 import subprocess
 import uuid
-import requests
 import logging
 from collections import namedtuple
 
@@ -14,7 +13,6 @@ import pytest
 from sqlalchemy_utils import create_database, database_exists, drop_database
 import boto3
 from requests_mock.mocker import Mocker
-import requests_cache
 import click
 from rq.queue import Queue
 
@@ -562,16 +560,6 @@ def boto3_session():
     """Create a mock boto3 session since no access permissions are in place for testing"""
     with unittest.mock.patch.object(boto3.session.Session, "resource") as mock_session:
         yield mock_session
-
-
-@pytest.fixture(scope="function", autouse=True)
-def disable_requests_cache():
-    """Replace CachedSession with a regular Session for all test functions.
-
-    Automatically used.
-    """
-    with unittest.mock.patch("requests_cache.CachedSession", requests.Session):
-        yield
 
 
 # Same shape as pytest's CaptureResult (out/err + unpacking), without importing
