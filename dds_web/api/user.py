@@ -1078,7 +1078,10 @@ class EncryptedToken(flask_restful.Resource):
             "message": "Please take this token to /user/second_factor to authenticate with MFA!",
             "token": encrypted_jwt_token(
                 username=auth.current_user().username,
-                sensitive_content=flask.request.authorization.get("password"),
+                # Read the password with the same parser that verified it.
+                # Werkzeug's flask.request.authorization only accepts UTF-8 and
+                # is None for Latin-1 encoded non-ASCII passwords (e.g. from requests).
+                sensitive_content=basic_auth.get_auth().password,
             ),
             "secondfactor_method": secondfactor_method,
         }
